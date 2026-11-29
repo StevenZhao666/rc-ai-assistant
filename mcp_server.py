@@ -15,13 +15,20 @@ from __future__ import annotations
 
 import json
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 
 from mcp.server.mcpserver import MCPServer
 
 BASE = os.environ.get("RC_AI_BASE", "http://127.0.0.1:8001").rstrip("/")
+# 给外部看/报错里显示的地址用公网前缀，别把内网 127.0.0.1 漏给学生和老师
+PUBLIC = os.environ.get("MCP_PUBLIC_BASE", "").rstrip("/")
 mcp = MCPServer("cklc")
+
+
+def _public(url: str) -> str:
+    return url.replace(BASE, PUBLIC) if PUBLIC else url
 
 
 def _get(path: str) -> dict:
@@ -29,8 +36,15 @@ def _get(path: str) -> dict:
     try:
         with urllib.request.urlopen(url, timeout=30) as r:
             return json.loads(r.read())
+    except urllib.error.HTTPError as e:        # 404/422：转成接口自己的中文提示
+        detail = ""
+        try:
+            detail = json.loads(e.read()).get("detail", "")
+        except Exception:                      # noqa: BLE001
+            pass
+        return {"error": f"{e.code} {detail or e.reason}".strip(), "url": _public(url)}
     except Exception as e:                     # noqa: BLE001
-        return {"error": f"{type(e).__name__}: {e}", "url": url}
+        return {"error": f"{type(e).__name__}: {e}", "url": _public(url)}
 
 
 @mcp.tool(description="搜索书院资料：问答条目与院生作品/网站资源。返回带 type 的结果列表。")

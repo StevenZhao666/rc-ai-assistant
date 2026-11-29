@@ -733,7 +733,7 @@ def bump_kb_revision(conn, item_id: int, changed_by: str = "", note: str = "") -
 
 def _bigrams(text: str) -> str:
     """中文切成重叠二元组，英文/数字保留整词；结果用空格分隔，喂给 FTS5。"""
-    t = (text or "").lower()
+    t = _norm(text)     # 繁简统一（原 .lower()）：索引与查询同源，简体提问能命中繁体条款
     out: list[str] = []
     for run in re.findall(r"[一-鿿]+", t):
         if len(run) == 1:

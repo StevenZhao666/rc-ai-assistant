@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -25,12 +26,23 @@ PUBLIC = os.environ.get("MCP_PUBLIC_BASE", BASE).rstrip("/")
 mcp = MCPServer("cklc-files")
 
 
+def _public(url: str) -> str:
+    return url.replace(BASE, PUBLIC) if PUBLIC and PUBLIC != BASE else url
+
+
 def _get(path: str) -> dict:
     try:
         with urllib.request.urlopen(BASE + path, timeout=30) as r:
             return json.loads(r.read())
+    except urllib.error.HTTPError as e:        # 404/422：转成接口自己的中文提示
+        detail = ""
+        try:
+            detail = json.loads(e.read()).get("detail", "")
+        except Exception:                      # noqa: BLE001
+            pass
+        return {"error": f"{e.code} {detail or e.reason}".strip(), "url": _public(BASE + path)}
     except Exception as e:                      # noqa: BLE001
-        return {"error": f"{type(e).__name__}: {e}", "url": BASE + path}
+        return {"error": f"{type(e).__name__}: {e}", "url": _public(BASE + path)}
 
 
 @mcp.tool(description="按关键词搜书院资料库里的文件（文件名、所属条目标题或说明）。")
