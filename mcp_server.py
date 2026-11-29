@@ -31,10 +31,21 @@ def _public(url: str) -> str:
     return url.replace(BASE, PUBLIC) if PUBLIC else url
 
 
+# 内部服务调自己的 API，不该占反扒令牌桶（不设就照常受限）
+SCRAPE_TOKEN = os.environ.get("SCRAPE_BYPASS", "")
+
+
+def _open(url: str):
+    req = urllib.request.Request(url)
+    if SCRAPE_TOKEN:
+        req.add_header("x-scrape-token", SCRAPE_TOKEN)
+    return urllib.request.urlopen(req, timeout=30)
+
+
 def _get(path: str) -> dict:
     url = BASE + path
     try:
-        with urllib.request.urlopen(url, timeout=30) as r:
+        with _open(url) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:        # 404/422：转成接口自己的中文提示
         detail = ""

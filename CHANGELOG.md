@@ -10,11 +10,15 @@
   - 实测（本地 368 条）：`访客` 与 `訪客` 均为 3 条；`洗衣房开放时间` 与 `洗衣房開放時間` 均为 3 条
   - **部署后必须 `rebuild_chunk_fts()`**，否则旧繁体索引对不上新简体查询
 - `mcp_server.py` / `mcp_files_server.py`：`_get()` 区分 `HTTPError`，404 返回接口自己的中文 `detail`；报错与 `url` 字段统一换成 `MCP_PUBLIC_BASE`（不再出现 `127.0.0.1:8091`）
+- 内部调用放行反扒令牌桶：`.env` 加 `SCRAPE_BYPASS`，MCP 服务的请求带 `x-scrape-token`，不再共用 `127.0.0.1` 那一个桶
+  - 实测：不带 token 连打 `/api/search` 30 次 → 24 次 429；带 token → 0 次
+- `tests/test_mcp_files.py`：跑完归档自造的 fixture（原来会留一条 published 测试条目在线上）
 
 ### 验证
 
-- `/api/clauses?q=访客` 与 `q=訪客` 返回一致
-- MCP `get_file` 不存在的编号返回「404 没有这个文件」，URL 为公网地址
+- `/api/clauses?q=访客` 与 `q=訪客` 均 5 条；MCP `search_clauses("访客")` 同样 5 条
+- MCP `get_file(999999)` 返回「404 没有这个文件」，URL 为公网地址
+- `scripts/selftest.py` 12/12；`tests/test_fts.py` 7/7；`tests/test_mcp.py` 9/9；`tests/test_mcp_files.py` 6/6
 
 ## v0.2.0 — 2026-11-24
 

@@ -72,6 +72,13 @@ async def main():
             bad = payload(await s.call_tool("get_file", {"file_id": 999999}))
             check("不存在的文件报错", "error" in bad or "detail" in bad, str(bad)[:120])
 
+    if fixture:
+        try:
+            _archive(*fixture)
+            print("[info] fixture 已归档")
+        except Exception as e:                              # noqa: BLE001
+            print(f"[warn] fixture 归档失败（请手工归档）：{e}")
+
     print(f"\n{PASS} pass / {FAIL} fail / {PASS + FAIL} total")
     sys.exit(1 if FAIL else 0)
 
