@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import answer as answer_mod
-from . import config, db
+from . import cklc_auth, config, db
 from .auth import User, get_current_user
 from .retrieve import Retriever
 from .admin import router as admin_router
@@ -26,12 +26,13 @@ from .upload import router as upload_router
 from .review import router as review_router
 from .review import set_reload
 
-app = FastAPI(title="RC AI Assistant", version="0.2.1")
+app = FastAPI(title="RC AI Assistant", version="0.2.2")
 app.include_router(review_router)
 app.include_router(admin_router)
 app.include_router(upload_router)
 app.include_router(library_router)
 app.include_router(files_router)
+app.include_router(cklc_auth.router)
 app.mount("/img", StaticFiles(directory=str(config.STATIC_DIR / "img")), name="img")
 config.FILES_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/files", StaticFiles(directory=str(config.FILES_DIR)), name="files")
@@ -142,6 +143,9 @@ def _quota_keys(request: Request, user) -> tuple[list[str], str]:
     sid = norm_sid(getattr(user, "student_id", ""))
     if sid:
         keys.append("sid:" + sid)
+    sub = getattr(user, "sub", "") or ""
+    if sub:                              # CKLC Account 登录的用户按 iss+sub 计额度
+        keys.append("sub:" + sub)
     dev = (request.headers.get("x-device-id") or "").strip()[:64]
     if dev:
         keys.append("dev:" + dev)
@@ -225,7 +229,12 @@ def health() -> dict:
 
 @app.get("/api/me")
 def me(user: User = Depends(get_current_user)) -> dict:
-    return {"student_id": user.student_id, "name": user.name, "source": user.source}
+    out = {"student_id": user.student_id, "name": user.name, "source": user.source,
+           "cklc_enabled": cklc_auth.enabled()}
+    if user.source == "cklc":
+        out["sub"] = user.sub
+        out["email"] = user.email
+    return out
 
 
 @app.get("/api/stats")

@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.2.2 — 2026-12-30
+
+CKLC Account 登录接入（OIDC 授权码 + PKCE）+ 站点 HTTPS 域名 `ai.hanyangzhao.com`。
+
+### 变更
+
+- 新增 `app/cklc_auth.py`：`/auth/cklc/login` → 302 到 CKLC 授权页（state / nonce / PKCE S256）；
+  `/auth/cklc/callback` 核对 state、换令牌、验 RS256 ID Token（iss/aud/exp/nonce）、
+  userinfo 核对 sub，签发本站 HMAC 签名会话 cookie（`cklc_session`，默认 12 小时）；`/auth/logout` 退出。
+- `app/auth.py`：`get_current_user` 优先认 CKLC 会话（`source="cklc"`，按 iss+sub 认人），
+  其次仍认开发用 `X-Student-Id`；`User` 增加 `sub` / `email` 字段。
+- `app/main.py`：挂载 `cklc_auth.router`；`/api/me` 多回 `cklc_enabled`（及 cklc 用户的 sub/email）；
+  额度主键增加 `sub:<sub>`（CKLC 用户按账号计额度）。
+- `app/static/index.html`：启用登录时顶栏出现「使用 CKLC Account 登录」；登录后显示「姓名 · 登出」。
+  未配置 `CKLC_CLIENT_ID` 时界面与行为完全不变（按钮隐藏、登录路由 503）。
+- `tests/test_cklc_login.py`：31 条离线测试（假 IdP）+ `PyJWT`/`cryptography` 进 requirements。
+- 环境变量见 `.env.example` 的 CKLC 段；**审批通过拿到 Client ID/Secret 后**在服务器 `.env` 填 `CKLC_CLIENT_ID` / `CKLC_CLIENT_SECRET` 才会启用。
+
+### 验证
+
+- `tests/test_cklc_login.py` 31 passed, 0 failed（本地假 IdP）
+- `scripts/selftest.py` 12/12；`tests/test_versions.py` 12 pass
+- 线上：`https://ai.hanyangzhao.com/ai/api/me` → `cklc_enabled:false`；`/ai/auth/cklc/login` → 503；`/ai/api/library` 200
+
 ## v0.2.1 — 2026-11-29
 
 条款检索简繁互通 + MCP 报错不再泄露内网地址。

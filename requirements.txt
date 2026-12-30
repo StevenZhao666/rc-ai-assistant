@@ -4,3 +4,5 @@ openpyxl
 opencc-python-reimplemented
 python-multipart>=0.0.9
 mcp>=2.3
+PyJWT>=2.8
+cryptography>=41
